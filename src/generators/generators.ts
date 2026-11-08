@@ -737,52 +737,88 @@ export interface GeneratedContract {
   access: string;
   text: string;
   contractor: GeneratedNpc;
-  band: C.PayBand;
+  /** Same scale as the encounter generator: enemies are CR = party level + difficulty.delta. */
+  difficulty: (typeof E.DIFFICULTY)[number];
+  band: string;
   days: number;
   payPerHunter: number;
   partyPay: number;
   clauses: string[];
-  complication: string;
+  complications: string[];
+}
+
+/** Index in E.DIFFICULTY: the longer the job the harder, shifted by how dangerous its kind is. */
+function contractTier(days: number, kind: string): number {
+  const byDays = C.DIFFICULTY_BY_DAYS.findIndex((max) => days <= max);
+  return Math.min(E.DIFFICULTY.length - 1, Math.max(0, byDays + C.KIND_PROFILE[kind].risk));
+}
+
+function routinePay(days: number): number[] {
+  let i = 1;
+  while (i < C.PAY_BY_DAYS.length - 1 && days > C.PAY_BY_DAYS[i][0]) i += 1;
+  const [d0, lo0, hi0] = C.PAY_BY_DAYS[i - 1];
+  const [d1, lo1, hi1] = C.PAY_BY_DAYS[i];
+  const t = (days - d0) / (d1 - d0);
+  return [lo0 + (lo1 - lo0) * t, hi0 + (hi1 - hi0) * t];
 }
 
 export function generateContract(
   rng: Rng,
   setting: Setting,
   partySize: number,
-  opts: { kind?: string; city?: string } = {},
+  opts: { kind?: string; city?: string; avgDays?: number } = {},
 ): GeneratedContract {
-  const kind = opts.kind && C.KINDS[opts.kind] ? opts.kind : rng.pick(Object.keys(C.KINDS));
+  const { avgDays } = opts;
+  const fitsAvg = (k: string) =>
+    avgDays === undefined || (avgDays >= C.KIND_PROFILE[k].minDays && avgDays <= C.KIND_PROFILE[k].maxDays);
+  const kind = opts.kind && C.KINDS[opts.kind] ? opts.kind : rng.pick(Object.keys(C.KINDS).filter(fitsAvg));
+  const profile = C.KIND_PROFILE[kind];
+  const target = avgDays ?? rng.pick(C.TYPICAL_DAYS.filter((d) => d >= profile.minDays && d <= profile.maxDays));
+  const spread = Math.round(target / 4);
+  const days = Math.min(profile.maxDays, Math.max(profile.minDays, rng.int(target - spread, target + spread)));
+
   const places = placesFor(setting === 'piata' ? 'motavia' : setting);
   const values = {
     place: setting === 'piata' ? ['Piata'] : opts.city ? [opts.city] : places,
     place2: places,
     cargo: C.CARGO,
     site: C.SITES,
-    deadline: C.DEADLINES,
+    deadline: C.DEADLINES.filter(([, max]) => days <= max).map(([text]) => text),
     creature: CREATURE_POOL,
+    days: String(days),
     n: (r: Rng) => String(r.int(2, 9)),
     person: (r: Rng) => generateName(r, r.pick(['palman', 'motavian'] as Culture[])),
   };
   const text = fill(rng, rng.pick(C.KINDS[kind]), values);
-  const risky = ['Caça', 'Expedição', 'Recuperação', 'Proteção'].includes(kind);
-  const band =
-    kind === 'Urgente' ? C.PAY_BANDS[1] : risky ? rng.pick(C.PAY_BANDS.slice(2)) : rng.pick(C.PAY_BANDS.slice(0, 4));
-  const days = rng.int(band.days[0], band.days[1]);
-  const payPerHunter = roundPrice(rng.int(band.pay[0], band.pay[1]));
+
+  const tier = contractTier(days, kind);
+  const riskBand = C.RISK_BANDS[tier];
+  const [low, high] = riskBand
+    ? riskBand.pay.map((p) => p * Math.min(1, days / C.RISK_FULL_PAY_DAYS))
+    : routinePay(days);
+  const payPerHunter = roundPrice(rng.int(Math.round(low), Math.round(high)));
+  const complicationPool =
+    tier <= 1
+      ? C.COMPLICATIONS
+      : tier === 2
+        ? [...C.COMPLICATIONS, ...C.SERIOUS_COMPLICATIONS]
+        : C.SERIOUS_COMPLICATIONS;
   return {
     title: `${kind}: ${text.split('.')[0].slice(0, 70)}`,
     kind,
-    access: rng.weighted(C.ACCESS),
+    // Dangerous work is not posted to just anyone.
+    access: rng.weighted(riskBand ? C.ACCESS.slice(1) : C.ACCESS),
     text,
     contractor: generateNpc(rng, setting, {
       city: setting === 'piata' ? undefined : opts.city,
       sector: rng.pick(['Comércio', 'Universidade', 'Governo', 'Caravanas', 'Campo', 'Guilda']),
     }),
-    band,
+    difficulty: E.DIFFICULTY[tier],
+    band: riskBand?.label ?? C.ROUTINE_BANDS.find((b) => days <= b.maxDays)!.label,
     days,
     payPerHunter,
     partyPay: payPerHunter * partySize,
     clauses: rng.sample(C.CLAUSES, rng.int(2, 3)),
-    complication: rng.pick(C.COMPLICATIONS),
+    complications: rng.sample(complicationPool, Math.max(1, tier - 1)),
   };
 }

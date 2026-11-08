@@ -4,7 +4,10 @@ import {
   Alert,
   Button,
   Card,
+  Collapse,
+  Drawer,
   Empty,
+  Input,
   InputNumber,
   Popconfirm,
   Segmented,
@@ -20,6 +23,7 @@ import {
 import {
   CopyOutlined,
   DeleteOutlined,
+  HistoryOutlined,
   InfoCircleOutlined,
   ReloadOutlined,
   SaveOutlined,
@@ -35,13 +39,13 @@ import { BestiaryApi, listStatBlocks } from '@app/api/bestiary.api';
 import { createEncounter } from '@app/api/encounters.api';
 import { ROUTES } from '@app/constants/routes';
 import { apiErrorMessage } from '@app/utils/api-error';
-import { History, Rng, fresh } from '@app/generators/engine';
+import { History, type HistoryEntry, Rng, fresh } from '@app/generators/engine';
 import { CULTURE_LABEL, type Culture } from '@app/generators/data/names';
 import { NAME_SPACE, generateName } from '@app/generators/names';
 import { PROFESSIONS, type Race } from '@app/generators/data/npc';
 import { SHOP_TYPES } from '@app/generators/data/shops';
 import { BIOME_CREATURES, DIFFICULTY, type Biome } from '@app/generators/data/encounters';
-import { KINDS } from '@app/generators/data/contracts';
+import { DIFFICULTY_PT, KINDS, KIND_PROFILE } from '@app/generators/data/contracts';
 import {
   type CreatureOption,
   type GeneratedContract,
@@ -130,8 +134,9 @@ const copy = (text: string) => {
 
 /** Shared "N results, keep history" behaviour. */
 function useResults<T>(key: string, keyOf: (t: T) => string) {
-  const history = React.useMemo(() => new History(key), [key]);
+  const history = React.useMemo(() => new History<NonNullable<T>>(key), [key]);
   const [results, setResults] = React.useState<{ seed: number; value: T }[]>([]);
+  const [, setResets] = React.useState(0);
   const run = (make: (rng: Rng) => T, n = 1) => {
     const out: { seed: number; value: T }[] = [];
     for (let i = 0; i < n; i += 1) {
@@ -140,23 +145,121 @@ function useResults<T>(key: string, keyOf: (t: T) => string) {
     }
     setResults((r) => [...out, ...r].slice(0, 30));
   };
-  return { results, run, clear: () => setResults([]), history };
+  const reset = () => {
+    history.clear();
+    setResets((n) => n + 1);
+  };
+  return { results, run, clear: () => setResults([]), history, reset };
 }
 
-const HistoryNote: React.FC<{ history: History; onReset: () => void }> = ({ history, onReset }) => (
-  <Typography.Text style={{ fontSize: 12 }} type="secondary">
-    Avoids repeating the last {history.size} results on this device.{' '}
-    <Popconfirm onConfirm={onReset} title="Forget generated history?">
-      <Typography.Link style={{ fontSize: 12 }}>Reset</Typography.Link>
-    </Popconfirm>
-  </Typography.Text>
-);
+const HISTORY_PAGE = 50;
+
+interface HistoryNoteProps<T> {
+  history: History<T>;
+  onReset: () => void;
+  title: (value: T) => string;
+  /** Second line of an entry; also searched. */
+  summary?: (value: T) => string;
+  /** The full result, shown when an entry is opened. Without it entries are plain chips. */
+  render?: (entry: HistoryEntry<T>) => React.ReactNode;
+  /** Set when the keys of this generator are not readable (e.g. item ids). */
+  hideOlderKeys?: boolean;
+}
+
+function HistoryNote<T>({ history, onReset, title, summary, render, hideOlderKeys }: HistoryNoteProps<T>) {
+  const [open, setOpen] = React.useState(false);
+  const [query, setQuery] = React.useState('');
+  const [limit, setLimit] = React.useState(HISTORY_PAGE);
+  const needle = query.trim().toLowerCase();
+  const matches = history.entries.filter((e) =>
+    `${title(e.value)} ${summary?.(e.value) ?? ''}`.toLowerCase().includes(needle),
+  );
+  const shown = matches.slice(0, limit);
+  const older = hideOlderKeys ? [] : history.olderKeys;
+  return (
+    <Typography.Text style={{ fontSize: 12 }} type="secondary">
+      Avoids repeating the last {history.size} results on this device.{' '}
+      <Typography.Link onClick={() => setOpen(true)} style={{ fontSize: 12 }}>
+        <HistoryOutlined /> View history
+      </Typography.Link>
+      {' · '}
+      <Popconfirm description="The history list is erased too." onConfirm={onReset} title="Forget generated history?">
+        <Typography.Link style={{ fontSize: 12 }}>Reset</Typography.Link>
+      </Popconfirm>
+      <Drawer onClose={() => setOpen(false)} open={open} size={720} title={`History (${history.entries.length})`}>
+        <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+          {!history.saved && (
+            <Alert
+              showIcon
+              title="This browser's storage is full: the newest results will be lost when the page reloads."
+              type="warning"
+            />
+          )}
+          <Input
+            allowClear
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setLimit(HISTORY_PAGE);
+            }}
+            placeholder="Search history…"
+            value={query}
+          />
+          {shown.length === 0 && <Empty description="Nothing here yet." image={Empty.PRESENTED_IMAGE_SIMPLE} />}
+          {shown.length > 0 && !render && (
+            <Space size={[8, 8]} wrap>
+              {shown.map((e) => (
+                <Tag key={e.key} onClick={() => copy(title(e.value))} style={{ cursor: 'pointer' }}>
+                  {title(e.value)}
+                </Tag>
+              ))}
+            </Space>
+          )}
+          {shown.length > 0 && render && (
+            <Collapse
+              items={shown.map((e) => ({
+                key: e.key,
+                label: (
+                  <Space orientation="vertical" size={0}>
+                    <span>{title(e.value)}</span>
+                    <Typography.Text style={{ fontSize: 12 }} type="secondary">
+                      {new Date(e.at).toLocaleString()}
+                      {summary ? ` · ${summary(e.value)}` : ''}
+                    </Typography.Text>
+                  </Space>
+                ),
+                children: render(e),
+              }))}
+              size="small"
+            />
+          )}
+          {matches.length > limit && (
+            <Button block onClick={() => setLimit((n) => n + HISTORY_PAGE)}>
+              Show more ({matches.length - limit})
+            </Button>
+          )}
+          {older.length > 0 && !needle && (
+            <Collapse
+              items={[
+                {
+                  key: 'older',
+                  label: `Older results, only the label was kept (${older.length})`,
+                  children: <Typography.Text type="secondary">{older.join(' · ')}</Typography.Text>,
+                },
+              ]}
+              size="small"
+            />
+          )}
+        </Space>
+      </Drawer>
+    </Typography.Text>
+  );
+}
 
 // ── Names ──
 
 const NamesTab: React.FC = () => {
   const [culture, setCulture] = React.useState<Culture>('palman');
-  const { results, run, clear, history } = useResults<string>(`names`, (n) => n);
+  const { results, run, clear, history, reset } = useResults<string>(`names`, (n) => n);
   return (
     <Space orientation="vertical" size={12} style={{ width: '100%' }}>
       <Space wrap>
@@ -189,7 +292,7 @@ const NamesTab: React.FC = () => {
           ))}
         </Space>
       )}
-      <HistoryNote history={history} onReset={() => history.clear()} />
+      <HistoryNote history={history} onReset={reset} title={(n) => n} />
     </Space>
   );
 };
@@ -279,7 +382,7 @@ const NpcTab: React.FC = () => {
   const { setting, city, controls } = useWhere('npc', { world: 'motavia', city: 'Piata' });
   const [race, setRace] = React.useState<Race | undefined>();
   const [sector, setSector] = React.useState<string | undefined>();
-  const { results, run, clear, history } = useResults<GeneratedNpc>('npc', (n) => `${n.name}|${n.profession}`);
+  const { results, run, clear, history, reset } = useResults<GeneratedNpc>('npc', (n) => `${n.name}|${n.profession}`);
   return (
     <Space orientation="vertical" size={12} style={{ width: '100%' }}>
       <Space wrap>
@@ -321,7 +424,13 @@ const NpcTab: React.FC = () => {
           ))}
         </div>
       )}
-      <HistoryNote history={history} onReset={() => history.clear()} />
+      <HistoryNote
+        history={history}
+        onReset={reset}
+        render={(e) => <NpcCard npc={e.value} seed={e.seed} />}
+        summary={(n) => `${n.raceLabel} · ${n.profession} · ${n.location}`}
+        title={(n) => n.name}
+      />
     </Space>
   );
 };
@@ -391,37 +500,153 @@ const shopMarkdown = (s: GeneratedShop, lines: ShopLine[], mult: number) =>
     `*${s.priceNote}${mult !== 1 ? ` · ajuste do mestre ×${mult}` : ''}*`,
   ].join('\n');
 
-const ShopTab: React.FC = () => {
-  const { setting, city, controls } = useWhere('shop', { world: 'motavia' });
-  const [typeKey, setTypeKey] = React.useState<string | undefined>();
-  const { items, byId, error } = useCatalogue();
-  const { results, run, clear, history } = useResults<GeneratedShop>('shop', (s) => s.name);
-  const current = results[0];
-  // The GM can drop or add lines and scale prices before saving.
-  const [lines, setLines] = React.useState<ShopLine[]>([]);
+/** One shop: the GM can drop or add lines and scale prices before saving. */
+const ShopCard: React.FC<{ shop: GeneratedShop; items: GmItem[]; byId: Map<number, GmItem> }> = ({
+  shop,
+  items,
+  byId,
+}) => {
+  const [lines, setLines] = React.useState<ShopLine[]>(shop.lines);
   const [mult, setMult] = React.useState(1);
-  React.useEffect(() => {
-    setLines(current?.value.lines ?? []);
-    setMult(1);
-  }, [current?.seed, current?.value]);
 
   const addOptions = React.useMemo(
     () =>
-      (items ?? [])
+      items
         .filter((i) => i.access !== 'none')
         .map((i) => ({ value: i.id, label: `${i.localName ?? i.name} · ${ACCESS_LABEL[i.access]}` })),
     [items],
   );
 
-  const saveNote = async (s: GeneratedShop) => {
+  const saveNote = async () => {
     try {
-      await createGmNote({ title: `Loja: ${s.name}`, content: shopMarkdown(s, lines, mult), tags: 'loja, gerador' });
+      await createGmNote({
+        title: `Loja: ${shop.name}`,
+        content: shopMarkdown(shop, lines, mult),
+        tags: 'loja, gerador',
+      });
       void message.success('Saved to GM notes.');
     } catch (e) {
       void message.error(apiErrorMessage(e, 'Could not save.'));
     }
   };
 
+  return (
+    <Card
+      extra={
+        <Space size={4}>
+          <Button icon={<CopyOutlined />} onClick={() => copy(shopMarkdown(shop, lines, mult))} size="small" />
+          <Button icon={<SaveOutlined />} onClick={() => void saveNote()} size="small">
+            GM note
+          </Button>
+        </Space>
+      }
+      size="small"
+      title={
+        <Space orientation="vertical" size={0}>
+          <span>{shop.name}</span>
+          <Typography.Text style={{ fontSize: 12, fontWeight: 400 }} type="secondary">
+            {shop.type.label} · {shop.place}
+            {shop.placeInfo ? ` — ${shop.placeInfo}` : ''}
+          </Typography.Text>
+        </Space>
+      }
+    >
+      <Typography.Paragraph>
+        {shop.flavor} Run by <b>{shop.owner.name}</b> ({shop.owner.race}, {shop.owner.traits[0]}).
+      </Typography.Paragraph>
+      <Space style={{ marginBottom: 8 }} wrap>
+        <Tooltip title="Scales every price before you save or copy">
+          <span>
+            Price multiplier{' '}
+            <InputNumber
+              max={10}
+              min={0.1}
+              onChange={(v) => setMult(v ?? 1)}
+              size="small"
+              step={0.1}
+              style={{ width: 80 }}
+              value={mult}
+            />
+          </span>
+        </Tooltip>
+        <Select
+          onChange={(id: number) => {
+            const it = byId.get(id);
+            if (it && !lines.some((l) => l.itemId === id))
+              setLines((ls) => [...ls, shopLine(it, 1, 1, ['adicionado'])]);
+          }}
+          optionFilterProp="label"
+          options={addOptions}
+          placeholder="Add an item…"
+          popupMatchSelectWidth={false}
+          showSearch
+          size="small"
+          style={{ width: 260 }}
+          value={null}
+        />
+      </Space>
+      <Table
+        columns={[
+          {
+            title: 'Item',
+            dataIndex: 'name',
+            render: (n: string, l: ShopLine) => (
+              <Space size={2}>
+                <ItemInfoButton item={byId.get(l.itemId)} />
+                <span>{n}</span>
+                {l.proposal && <Tag color="purple">proposal</Tag>}
+              </Space>
+            ),
+          },
+          { title: 'Details', dataIndex: 'detail' },
+          {
+            title: 'Price (cr)',
+            dataIndex: 'price',
+            align: 'right' as const,
+            render: (p: number, l: ShopLine) => (
+              <Tooltip title={`Reference ${l.base} cr · estimate ${p} cr`}>
+                <b>{roundPrice(p * mult).toLocaleString()}</b>
+              </Tooltip>
+            ),
+          },
+          {
+            title: '',
+            dataIndex: 'source',
+            width: 120,
+            render: (s: string, l: ShopLine) => (
+              <Space size={2}>
+                <Tag color={SOURCE_COLOR[s]}>{s}</Tag>
+                <Button
+                  aria-label={`Remove ${l.name}`}
+                  icon={<DeleteOutlined />}
+                  onClick={() => setLines((ls) => ls.filter((x) => x.itemId !== l.itemId))}
+                  size="small"
+                  type="text"
+                />
+              </Space>
+            ),
+          },
+        ]}
+        dataSource={lines}
+        pagination={false}
+        rowKey="itemId"
+        scroll={{ x: 560 }}
+        size="small"
+      />
+      <Typography.Paragraph style={{ marginTop: 8, marginBottom: 0 }} type="secondary">
+        {shop.priceNote}
+        {mult !== 1 ? ` · ajuste ×${mult}` : ''}
+      </Typography.Paragraph>
+    </Card>
+  );
+};
+
+const ShopTab: React.FC = () => {
+  const { setting, city, controls } = useWhere('shop', { world: 'motavia' });
+  const [typeKey, setTypeKey] = React.useState<string | undefined>();
+  const { items, byId, error } = useCatalogue();
+  const { results, run, clear, history, reset } = useResults<GeneratedShop>('shop', (s) => s.name);
+  const current = results[0];
   if (error) return <Alert showIcon type="error" title={error} />;
   const shop = current?.value;
   return (
@@ -454,113 +679,7 @@ const ShopTab: React.FC = () => {
       {!shop ? (
         <Empty description="Generate a shop." image={Empty.PRESENTED_IMAGE_SIMPLE} />
       ) : (
-        <Card
-          extra={
-            <Space size={4}>
-              <Button icon={<CopyOutlined />} onClick={() => copy(shopMarkdown(shop, lines, mult))} size="small" />
-              <Button icon={<SaveOutlined />} onClick={() => void saveNote(shop)} size="small">
-                GM note
-              </Button>
-            </Space>
-          }
-          size="small"
-          title={
-            <Space orientation="vertical" size={0}>
-              <span>{shop.name}</span>
-              <Typography.Text style={{ fontSize: 12, fontWeight: 400 }} type="secondary">
-                {shop.type.label} · {shop.place}
-                {shop.placeInfo ? ` — ${shop.placeInfo}` : ''}
-              </Typography.Text>
-            </Space>
-          }
-        >
-          <Typography.Paragraph>
-            {shop.flavor} Run by <b>{shop.owner.name}</b> ({shop.owner.race}, {shop.owner.traits[0]}).
-          </Typography.Paragraph>
-          <Space style={{ marginBottom: 8 }} wrap>
-            <Tooltip title="Scales every price before you save or copy">
-              <span>
-                Price multiplier{' '}
-                <InputNumber
-                  max={10}
-                  min={0.1}
-                  onChange={(v) => setMult(v ?? 1)}
-                  size="small"
-                  step={0.1}
-                  style={{ width: 80 }}
-                  value={mult}
-                />
-              </span>
-            </Tooltip>
-            <Select
-              onChange={(id: number) => {
-                const it = byId.get(id);
-                if (it && !lines.some((l) => l.itemId === id))
-                  setLines((ls) => [...ls, shopLine(it, 1, 1, ['adicionado'])]);
-              }}
-              optionFilterProp="label"
-              options={addOptions}
-              placeholder="Add an item…"
-              popupMatchSelectWidth={false}
-              showSearch
-              size="small"
-              style={{ width: 260 }}
-              value={null}
-            />
-          </Space>
-          <Table
-            columns={[
-              {
-                title: 'Item',
-                dataIndex: 'name',
-                render: (n: string, l: ShopLine) => (
-                  <Space size={2}>
-                    <ItemInfoButton item={byId.get(l.itemId)} />
-                    <span>{n}</span>
-                    {l.proposal && <Tag color="purple">proposal</Tag>}
-                  </Space>
-                ),
-              },
-              { title: 'Details', dataIndex: 'detail' },
-              {
-                title: 'Price (cr)',
-                dataIndex: 'price',
-                align: 'right' as const,
-                render: (p: number, l: ShopLine) => (
-                  <Tooltip title={`Reference ${l.base} cr · estimate ${p} cr`}>
-                    <b>{roundPrice(p * mult).toLocaleString()}</b>
-                  </Tooltip>
-                ),
-              },
-              {
-                title: '',
-                dataIndex: 'source',
-                width: 120,
-                render: (s: string, l: ShopLine) => (
-                  <Space size={2}>
-                    <Tag color={SOURCE_COLOR[s]}>{s}</Tag>
-                    <Button
-                      aria-label={`Remove ${l.name}`}
-                      icon={<DeleteOutlined />}
-                      onClick={() => setLines((ls) => ls.filter((x) => x.itemId !== l.itemId))}
-                      size="small"
-                      type="text"
-                    />
-                  </Space>
-                ),
-              },
-            ]}
-            dataSource={lines}
-            pagination={false}
-            rowKey="itemId"
-            scroll={{ x: 560 }}
-            size="small"
-          />
-          <Typography.Paragraph style={{ marginTop: 8, marginBottom: 0 }} type="secondary">
-            {shop.priceNote}
-            {mult !== 1 ? ` · ajuste ×${mult}` : ''}
-          </Typography.Paragraph>
-        </Card>
+        <ShopCard byId={byId} items={items ?? []} key={current.seed} shop={shop} />
       )}
       {results.length > 1 && (
         <Typography.Text type="secondary">
@@ -572,7 +691,13 @@ const ShopTab: React.FC = () => {
           <Button icon={<DeleteOutlined />} onClick={clear} size="small" type="text" />
         </Typography.Text>
       )}
-      <HistoryNote history={history} onReset={() => history.clear()} />
+      <HistoryNote
+        history={history}
+        onReset={reset}
+        render={(e) => <ShopCard byId={byId} items={items ?? []} shop={e.value} />}
+        summary={(v) => `${v.type.label} · ${v.place} · ${v.lines.length} items`}
+        title={(v) => v.name}
+      />
     </Space>
   );
 };
@@ -601,24 +726,95 @@ const lootMarkdown = (l: GeneratedLoot) =>
     `*${l.gmNote}*`,
   ].join('\n');
 
-const LootTab: React.FC = () => {
-  const [site, setSite] = React.useState<LootSite>('cave');
-  const [level, setLevel] = React.useState(2);
-  const [size, setSize] = React.useState<LootSize>('medium');
-  const { items, byId, error } = useCatalogue();
-  const { results, run, clear, history } = useResults<GeneratedLoot>('loot', (l) =>
-    l.lines.map((x) => x.itemId).join(','),
-  );
-  const current = results[0]?.value;
-
-  const saveNote = async (l: GeneratedLoot) => {
+const LootCard: React.FC<{ loot: GeneratedLoot; byId: Map<number, GmItem> }> = ({ loot: current, byId }) => {
+  const saveNote = async () => {
     try {
-      await createGmNote({ title: `Loot: ${l.title}`, content: lootMarkdown(l), tags: 'loot, gerador' });
+      await createGmNote({ title: `Loot: ${current.title}`, content: lootMarkdown(current), tags: 'loot, gerador' });
       void message.success('Saved to GM notes.');
     } catch (e) {
       void message.error(apiErrorMessage(e, 'Could not save.'));
     }
   };
+
+  return (
+    <Card
+      extra={
+        <Space size={4}>
+          <Button icon={<CopyOutlined />} onClick={() => copy(lootMarkdown(current))} size="small" />
+          <Button icon={<SaveOutlined />} onClick={() => void saveNote()} size="small">
+            GM note
+          </Button>
+        </Space>
+      }
+      size="small"
+      title={
+        <Space orientation="vertical" size={0}>
+          <span>{current.title}</span>
+          <Typography.Text style={{ fontSize: 12, fontWeight: 400 }} type="secondary">
+            Found {current.spot}
+          </Typography.Text>
+        </Space>
+      }
+    >
+      <Table
+        columns={[
+          {
+            title: 'Item',
+            dataIndex: 'name',
+            render: (n: string, l: GeneratedLoot['lines'][number]) => (
+              <Space size={2}>
+                <ItemInfoButton item={byId.get(l.itemId)} />
+                <span>{n}</span>
+              </Space>
+            ),
+          },
+          { title: 'Details', dataIndex: 'detail' },
+          { title: 'Condition', dataIndex: 'condition' },
+          {
+            title: 'Access',
+            dataIndex: 'access',
+            render: (a: GmItem['access']) => (
+              <Tag color={a === 'relic' ? 'magenta' : a === 'institutional' ? 'blue' : undefined}>
+                {ACCESS_LABEL[a]}
+              </Tag>
+            ),
+          },
+          {
+            title: 'Ref. (cr)',
+            dataIndex: 'base',
+            align: 'right' as const,
+            render: (b: number) => (b ? b.toLocaleString() : '—'),
+          },
+        ]}
+        dataSource={current.lines}
+        locale={{ emptyText: 'Nothing fits this site at this level.' }}
+        pagination={false}
+        rowKey="itemId"
+        scroll={{ x: 640 }}
+        size="small"
+      />
+      <ul style={{ margin: '8px 0', paddingLeft: 20 }}>
+        {current.valuables.map((v) => (
+          <li key={v}>{v}</li>
+        ))}
+      </ul>
+      <Typography.Paragraph style={{ marginBottom: 4 }}>
+        <b>Hazard:</b> {current.hazard}
+      </Typography.Paragraph>
+      <Typography.Text type="secondary">{current.gmNote}</Typography.Text>
+    </Card>
+  );
+};
+
+const LootTab: React.FC = () => {
+  const [site, setSite] = React.useState<LootSite>('cave');
+  const [level, setLevel] = React.useState(2);
+  const [size, setSize] = React.useState<LootSize>('medium');
+  const { items, byId, error } = useCatalogue();
+  const { results, run, clear, history, reset } = useResults<GeneratedLoot>('loot', (l) =>
+    l.lines.map((x) => x.itemId).join(','),
+  );
+  const current = results[0]?.value;
 
   if (error) return <Alert showIcon type="error" title={error} />;
   return (
@@ -652,72 +848,7 @@ const LootTab: React.FC = () => {
       {!current ? (
         <Empty description="Roll some loot." image={Empty.PRESENTED_IMAGE_SIMPLE} />
       ) : (
-        <Card
-          extra={
-            <Space size={4}>
-              <Button icon={<CopyOutlined />} onClick={() => copy(lootMarkdown(current))} size="small" />
-              <Button icon={<SaveOutlined />} onClick={() => void saveNote(current)} size="small">
-                GM note
-              </Button>
-            </Space>
-          }
-          size="small"
-          title={
-            <Space orientation="vertical" size={0}>
-              <span>{current.title}</span>
-              <Typography.Text style={{ fontSize: 12, fontWeight: 400 }} type="secondary">
-                Found {current.spot}
-              </Typography.Text>
-            </Space>
-          }
-        >
-          <Table
-            columns={[
-              {
-                title: 'Item',
-                dataIndex: 'name',
-                render: (n: string, l: GeneratedLoot['lines'][number]) => (
-                  <Space size={2}>
-                    <ItemInfoButton item={byId.get(l.itemId)} />
-                    <span>{n}</span>
-                  </Space>
-                ),
-              },
-              { title: 'Details', dataIndex: 'detail' },
-              { title: 'Condition', dataIndex: 'condition' },
-              {
-                title: 'Access',
-                dataIndex: 'access',
-                render: (a: GmItem['access']) => (
-                  <Tag color={a === 'relic' ? 'magenta' : a === 'institutional' ? 'blue' : undefined}>
-                    {ACCESS_LABEL[a]}
-                  </Tag>
-                ),
-              },
-              {
-                title: 'Ref. (cr)',
-                dataIndex: 'base',
-                align: 'right' as const,
-                render: (b: number) => (b ? b.toLocaleString() : '—'),
-              },
-            ]}
-            dataSource={current.lines}
-            locale={{ emptyText: 'Nothing fits this site at this level.' }}
-            pagination={false}
-            rowKey="itemId"
-            scroll={{ x: 640 }}
-            size="small"
-          />
-          <ul style={{ margin: '8px 0', paddingLeft: 20 }}>
-            {current.valuables.map((v) => (
-              <li key={v}>{v}</li>
-            ))}
-          </ul>
-          <Typography.Paragraph style={{ marginBottom: 4 }}>
-            <b>Hazard:</b> {current.hazard}
-          </Typography.Paragraph>
-          <Typography.Text type="secondary">{current.gmNote}</Typography.Text>
-        </Card>
+        <LootCard byId={byId} loot={current} />
       )}
       {results.length > 1 && (
         <Typography.Text type="secondary">
@@ -725,42 +856,23 @@ const LootTab: React.FC = () => {
           <Button icon={<DeleteOutlined />} onClick={clear} size="small" type="text" />
         </Typography.Text>
       )}
-      <HistoryNote history={history} onReset={() => history.clear()} />
+      <HistoryNote
+        hideOlderKeys
+        history={history}
+        onReset={reset}
+        render={(e) => <LootCard byId={byId} loot={e.value} />}
+        summary={(l) => `${l.lines.length} items · found ${l.spot}`}
+        title={(l) => l.title}
+      />
     </Space>
   );
 };
 
 // ── Encounter ──
 
-const EncounterTab: React.FC = () => {
+const EncounterCard: React.FC<{ encounter: GeneratedEncounter }> = ({ encounter: current }) => {
   const navigate = useNavigate();
-  const [options, setOptions] = React.useState<CreatureOption[] | null>(null);
-  const [biome, setBiome] = React.useState<Biome>('Rota de caravana');
-  const [apl, setApl] = React.useState(2);
-  const [size, setSize] = React.useState(4);
-  const [difficulty, setDifficulty] = React.useState('average');
   const [sending, setSending] = React.useState(false);
-  const { results, run, history } = useResults<GeneratedEncounter | null>('encounter', (e) =>
-    e ? e.groups.map((g) => `${g.count}x${g.option.species}/${g.option.block.label}`).join('+') : 'none',
-  );
-
-  React.useEffect(() => {
-    Promise.all([BestiaryApi.list(), listStatBlocks()])
-      .then(([monsters, blocks]) => {
-        const byId = new Map(monsters.map((m) => [Number(m.id), m]));
-        setOptions(
-          blocks.flatMap((b) => {
-            const m = byId.get(b.monsterId);
-            return m
-              ? b.blocks.map((block) => ({ monsterId: b.monsterId, species: m.name, imageUrl: m.imageUrl, block }))
-              : [];
-          }),
-        );
-      })
-      .catch(() => setOptions([]));
-  }, []);
-
-  const current = results[0]?.value;
 
   const sendToCombat = async (e: GeneratedEncounter) => {
     setSending(true);
@@ -798,6 +910,69 @@ const EncounterTab: React.FC = () => {
       setSending(false);
     }
   };
+
+  return (
+    <Card
+      extra={
+        <Button
+          icon={<ThunderboltOutlined />}
+          loading={sending}
+          onClick={() => void sendToCombat(current)}
+          size="small"
+          type="primary"
+        >
+          Open in combat tracker
+        </Button>
+      }
+      size="small"
+      title={`${current.difficulty} · CR ${Number(current.targetCr.toFixed(2))} · ${current.xp.toLocaleString()} / ${current.budget.toLocaleString()} XP`}
+    >
+      {current.groups.map((g) => (
+        <Typography.Paragraph key={g.option.species} style={{ marginBottom: 6 }}>
+          <b>
+            {g.count}× {g.option.species}
+          </b>{' '}
+          ({g.option.block.label}, CR {g.option.block.cr}, {g.option.block.hp} HP, EAC {g.option.block.eac} / KAC{' '}
+          {g.option.block.kac}) — {g.option.block.attacks.map((a) => a.name).join(', ')}
+        </Typography.Paragraph>
+      ))}
+      <Typography.Paragraph style={{ marginBottom: 4 }}>
+        <b>Why here:</b> {current.reason}. <b>Terrain:</b> {current.terrain}
+      </Typography.Paragraph>
+      <Typography.Paragraph style={{ marginBottom: 0 }} type="secondary">
+        {current.weather}
+      </Typography.Paragraph>
+    </Card>
+  );
+};
+
+const EncounterTab: React.FC = () => {
+  const [options, setOptions] = React.useState<CreatureOption[] | null>(null);
+  const [biome, setBiome] = React.useState<Biome>('Rota de caravana');
+  const [apl, setApl] = React.useState(2);
+  const [size, setSize] = React.useState(4);
+  const [difficulty, setDifficulty] = React.useState('average');
+  const { results, run, history, reset } = useResults<GeneratedEncounter | null>('encounter', (e) =>
+    e ? e.groups.map((g) => `${g.count}x${g.option.species}/${g.option.block.label}`).join('+') : 'none',
+  );
+
+  React.useEffect(() => {
+    Promise.all([BestiaryApi.list(), listStatBlocks()])
+      .then(([monsters, blocks]) => {
+        const byId = new Map(monsters.map((m) => [Number(m.id), m]));
+        setOptions(
+          blocks.flatMap((b) => {
+            const m = byId.get(b.monsterId);
+            return m
+              ? b.blocks.map((block) => ({ monsterId: b.monsterId, species: m.name, imageUrl: m.imageUrl, block }))
+              : [];
+          }),
+        );
+      })
+      .catch(() => setOptions([]));
+  }, []);
+
+  const current = results[0]?.value;
 
   return (
     <Space orientation="vertical" size={12} style={{ width: '100%' }}>
@@ -840,65 +1015,47 @@ const EncounterTab: React.FC = () => {
           message="No creature of this biome fits that budget. Try another biome or difficulty."
         />
       )}
-      {current && (
-        <Card
-          extra={
-            <Button
-              icon={<ThunderboltOutlined />}
-              loading={sending}
-              onClick={() => void sendToCombat(current)}
-              size="small"
-              type="primary"
-            >
-              Open in combat tracker
-            </Button>
-          }
-          size="small"
-          title={`${current.difficulty} · CR ${Number(current.targetCr.toFixed(2))} · ${current.xp.toLocaleString()} / ${current.budget.toLocaleString()} XP`}
-        >
-          {current.groups.map((g) => (
-            <Typography.Paragraph key={g.option.species} style={{ marginBottom: 6 }}>
-              <b>
-                {g.count}× {g.option.species}
-              </b>{' '}
-              ({g.option.block.label}, CR {g.option.block.cr}, {g.option.block.hp} HP, EAC {g.option.block.eac} / KAC{' '}
-              {g.option.block.kac}) — {g.option.block.attacks.map((a) => a.name).join(', ')}
-            </Typography.Paragraph>
-          ))}
-          <Typography.Paragraph style={{ marginBottom: 4 }}>
-            <b>Why here:</b> {current.reason}. <b>Terrain:</b> {current.terrain}
-          </Typography.Paragraph>
-          <Typography.Paragraph style={{ marginBottom: 0 }} type="secondary">
-            {current.weather}
-          </Typography.Paragraph>
-        </Card>
-      )}
-      <HistoryNote history={history} onReset={() => history.clear()} />
+      {current && <EncounterCard encounter={current} />}
+      <HistoryNote
+        history={history}
+        onReset={reset}
+        render={(e) => <EncounterCard encounter={e.value} />}
+        summary={(v) => `${v.biome} · ${v.difficulty} · CR ${Number(v.targetCr.toFixed(2))}`}
+        title={(v) => v.groups.map((g) => `${g.count}× ${g.option.species}`).join(', ')}
+      />
     </Space>
   );
 };
 
 // ── Guild board ──
 
+const DIFFICULTY_COLOR: Record<string, string> = {
+  easy: 'green',
+  average: 'blue',
+  challenging: 'gold',
+  hard: 'orange',
+  epic: 'red',
+};
+
+/** Enemy strength of a difficulty, as on the Encounter tab. */
+const crText = (delta: number) =>
+  delta === 0 ? 'party level' : `party level ${delta > 0 ? '+' : '−'}${Math.abs(delta)}`;
+
 const contractMarkdown = (c: GeneratedContract) =>
   [
     `## ${c.title}`,
-    `**Acesso:** ${c.access} · **Prazo:** ${c.days} dia(s) · **Pagamento:** ${c.payPerHunter} cr por Caçador (${c.partyPay} cr para o grupo)`,
+    `**Acesso:** ${c.access} · **Prazo:** ${c.days} dia(s) · **Dificuldade:** ${DIFFICULTY_PT[c.difficulty.key]} · **Pagamento:** ${c.payPerHunter} cr por Caçador (${c.partyPay} cr para o grupo)`,
     '',
     c.text,
     '',
     `**Contratante:** ${c.contractor.name} — ${c.contractor.profession} (${c.contractor.location})`,
     `**Cláusulas:** ${c.clauses.join(' ')}`,
     '',
-    `> **Complicação (GM):** ${c.complication}`,
+    ...c.complications.map((x) => `> **Complicação (GM):** ${x}`),
   ].join('\n');
 
-const ContractsTab: React.FC = () => {
-  const { setting, city, controls } = useWhere('contracts', { world: 'motavia' });
-  const [kind, setKind] = React.useState<string | undefined>();
-  const [size, setSize] = React.useState(4);
-  const { results, run, clear, history } = useResults<GeneratedContract>('contract', (c) => c.text);
-  const saveNote = async (c: GeneratedContract) => {
+const ContractCard: React.FC<{ contract: GeneratedContract }> = ({ contract: c }) => {
+  const saveNote = async () => {
     try {
       await createGmNote({ title: `Contrato: ${c.title}`, content: contractMarkdown(c), tags: 'contrato, gerador' });
       void message.success('Saved to GM notes.');
@@ -907,24 +1064,89 @@ const ContractsTab: React.FC = () => {
     }
   };
   return (
+    <Card
+      extra={
+        <Space size={4}>
+          <Button icon={<CopyOutlined />} onClick={() => copy(contractMarkdown(c))} size="small" />
+          <Button icon={<SaveOutlined />} onClick={() => void saveNote()} size="small" />
+        </Space>
+      }
+      size="small"
+      title={
+        <Space size={4} wrap>
+          <Tag>{c.kind}</Tag>
+          <Tag color={c.access.startsWith('Público') ? 'green' : 'orange'}>{c.access}</Tag>
+          <Tooltip title={`Enemies: CR = ${crText(c.difficulty.delta)}`}>
+            <Tag color={DIFFICULTY_COLOR[c.difficulty.key]}>{c.difficulty.label}</Tag>
+          </Tooltip>
+        </Space>
+      }
+    >
+      <Typography.Paragraph strong style={{ marginBottom: 6 }}>
+        {c.text}
+      </Typography.Paragraph>
+      <Typography.Paragraph style={{ marginBottom: 6 }}>
+        <b>{c.payPerHunter} cr</b> per Hunter ({c.partyPay} cr total) · {c.days} day(s) · {c.band}
+      </Typography.Paragraph>
+      <Typography.Paragraph style={{ marginBottom: 6 }}>
+        <b>Client:</b> {c.contractor.name}, {c.contractor.profession.toLowerCase()} ({c.contractor.location})
+      </Typography.Paragraph>
+      <Typography.Paragraph style={{ marginBottom: 6 }} type="secondary">
+        {c.clauses.join(' ')}
+      </Typography.Paragraph>
+      <Typography.Paragraph style={{ marginBottom: 0 }} type="secondary">
+        <b>Complication (GM):</b> {c.complications.join(' ')}
+      </Typography.Paragraph>
+    </Card>
+  );
+};
+
+const MAX_CONTRACT_DAYS = 40;
+
+const ContractsTab: React.FC = () => {
+  const { setting, city, controls } = useWhere('contracts', { world: 'motavia' });
+  const [kind, setKind] = React.useState<string | undefined>();
+  const [avgDays, setAvgDays] = React.useState<number | undefined>();
+  const [size, setSize] = React.useState(4);
+  const { results, run, clear, history, reset } = useResults<GeneratedContract>('contract', (c) => c.text);
+  const range = kind ? KIND_PROFILE[kind] : undefined;
+  return (
     <Space orientation="vertical" size={12} style={{ width: '100%' }}>
       <Space wrap>
         {controls}
         <Select
           allowClear
           onChange={setKind}
-          options={Object.keys(KINDS).map((k) => ({ value: k, label: k }))}
+          options={Object.keys(KINDS).map((k) => ({
+            value: k,
+            label: k,
+            disabled: avgDays !== undefined && (avgDays < KIND_PROFILE[k].minDays || avgDays > KIND_PROFILE[k].maxDays),
+          }))}
           placeholder="Any job"
           style={{ minWidth: 160 }}
           value={kind}
         />
+        <Tooltip title="Average days to resolve. Longer jobs are harder and better paid; each contract varies by about 25%.">
+          <Space>
+            <span>Avg. days</span>
+            <InputNumber
+              max={range?.maxDays ?? MAX_CONTRACT_DAYS}
+              min={range?.minDays ?? 1}
+              onChange={(v) => setAvgDays(v ?? undefined)}
+              placeholder="Any"
+              precision={0}
+              style={{ width: 80 }}
+              value={avgDays}
+            />
+          </Space>
+        </Tooltip>
         <Space>
           <span>Hunters</span>
           <InputNumber max={8} min={1} onChange={(v) => setSize(v ?? 4)} value={size} />
         </Space>
         <Button
           icon={<ReloadOutlined />}
-          onClick={() => run((rng) => generateContract(rng, setting, size, { kind, city }), 3)}
+          onClick={() => run((rng) => generateContract(rng, setting, size, { kind, city, avgDays }), 3)}
           type="primary"
         >
           3 contracts
@@ -932,49 +1154,25 @@ const ContractsTab: React.FC = () => {
         <Button disabled={!results.length} icon={<DeleteOutlined />} onClick={clear} />
       </Space>
       <Typography.Text type="secondary">
-        Pay follows the Motavia economy reference (local day 15–25 cr per Hunter … high risk 1,000–1,600 cr).
+        Pay follows the Motavia economy reference (local day 15–25 cr per Hunter … high risk 1,000–1,600 cr). Difficulty
+        comes from the length and the kind of job, on the same scale as the Encounter tab.
       </Typography.Text>
       {results.length === 0 ? (
         <Empty description="Fill the Guild board." image={Empty.PRESENTED_IMAGE_SIMPLE} />
       ) : (
         <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
-          {results.map(({ seed, value: c }) => (
-            <Card
-              extra={
-                <Space size={4}>
-                  <Button icon={<CopyOutlined />} onClick={() => copy(contractMarkdown(c))} size="small" />
-                  <Button icon={<SaveOutlined />} onClick={() => void saveNote(c)} size="small" />
-                </Space>
-              }
-              key={seed}
-              size="small"
-              title={
-                <Space size={4} wrap>
-                  <Tag>{c.kind}</Tag>
-                  <Tag color={c.access.startsWith('Público') ? 'green' : 'orange'}>{c.access}</Tag>
-                </Space>
-              }
-            >
-              <Typography.Paragraph strong style={{ marginBottom: 6 }}>
-                {c.text}
-              </Typography.Paragraph>
-              <Typography.Paragraph style={{ marginBottom: 6 }}>
-                <b>{c.payPerHunter} cr</b> per Hunter ({c.partyPay} cr total) · {c.days} day(s) · {c.band.label}
-              </Typography.Paragraph>
-              <Typography.Paragraph style={{ marginBottom: 6 }}>
-                <b>Client:</b> {c.contractor.name}, {c.contractor.profession.toLowerCase()} ({c.contractor.location})
-              </Typography.Paragraph>
-              <Typography.Paragraph style={{ marginBottom: 6 }} type="secondary">
-                {c.clauses.join(' ')}
-              </Typography.Paragraph>
-              <Typography.Paragraph style={{ marginBottom: 0 }} type="secondary">
-                <b>Complication (GM):</b> {c.complication}
-              </Typography.Paragraph>
-            </Card>
+          {results.map(({ seed, value }) => (
+            <ContractCard contract={value} key={seed} />
           ))}
         </div>
       )}
-      <HistoryNote history={history} onReset={() => history.clear()} />
+      <HistoryNote
+        history={history}
+        onReset={reset}
+        render={(e) => <ContractCard contract={e.value} />}
+        summary={(c) => `${c.days} day(s) · ${c.difficulty.label} · ${c.payPerHunter} cr`}
+        title={(c) => `${c.kind}: ${c.text}`}
+      />
     </Space>
   );
 };

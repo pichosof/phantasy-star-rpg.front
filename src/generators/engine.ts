@@ -4,7 +4,7 @@
  * - pick/weighted/sample helpers.
  * - Markov: character-level name model trained on a culture's corpus.
  * - fill(): tiny Tracery-style templates: "{a|b|c}" picks one option, "[key]" inserts a value.
- * - History: per-generator memory (localStorage) so results are not repeated by accident.
+ * - History: per-generator memory (localStorage): avoids accidental repeats and keeps the results to review.
  */
 
 export type Seed = number;
@@ -168,21 +168,35 @@ export class Markov {
   }
 }
 
-// ── Anti-repetition history ──
+// ── History ──
 
 const HISTORY_MAX = 600;
+/** Characters of JSON kept per generator: a generator of big results keeps fewer of them. */
+const LOG_MAX_CHARS = 400_000;
 
-/** Remembers recent outputs per generator (this browser) to avoid accidental repeats. */
-export class History {
+/** A full result, so the GM can look at it again until the history is reset. */
+export interface HistoryEntry<T> {
+  key: string;
+  seed: number;
+  at: number;
+  value: T;
+}
+
+/** Remembers outputs per generator (this browser): keys to avoid repeats, full results to review them. */
+export class History<T = unknown> {
   private seen: string[];
+  private log: HistoryEntry<T>[];
+  private logSaved = true;
+
   constructor(private key: string) {
-    this.seen = History.load(key);
+    this.seen = History.load<string>(`picho.gen.${key}`);
+    this.log = History.load<HistoryEntry<T>>(`picho.gen.log.${key}`);
   }
 
-  private static load(key: string): string[] {
+  private static load<V>(storageKey: string): V[] {
     try {
-      const raw = localStorage.getItem(`picho.gen.${key}`);
-      return raw ? (JSON.parse(raw) as string[]) : [];
+      const raw = localStorage.getItem(storageKey);
+      return raw ? (JSON.parse(raw) as V[]) : [];
     } catch {
       return [];
     }
@@ -192,7 +206,7 @@ export class History {
     return this.seen.includes(value.toLowerCase());
   }
 
-  add(value: string) {
+  add(value: string, result?: { seed: number; value: T }) {
     const v = value.toLowerCase();
     this.seen = [v, ...this.seen.filter((x) => x !== v)].slice(0, HISTORY_MAX);
     try {
@@ -200,12 +214,33 @@ export class History {
     } catch {
       // storage full: repetition avoidance just becomes per-session
     }
+    if (result) this.record({ key: v, seed: result.seed, at: Date.now(), value: result.value });
+  }
+
+  private record(entry: HistoryEntry<T>) {
+    let chars = 0;
+    const kept: HistoryEntry<T>[] = [];
+    for (const e of [entry, ...this.log.filter((x) => x.key !== entry.key)]) {
+      chars += JSON.stringify(e).length;
+      if (chars > LOG_MAX_CHARS || kept.length >= HISTORY_MAX) break;
+      kept.push(e);
+    }
+    this.log = kept;
+    try {
+      localStorage.setItem(`picho.gen.log.${this.key}`, JSON.stringify(this.log));
+      this.logSaved = true;
+    } catch {
+      this.logSaved = false; // shown in the history view: the newest results will not survive a reload
+    }
   }
 
   clear() {
     this.seen = [];
+    this.log = [];
+    this.logSaved = true;
     try {
       localStorage.removeItem(`picho.gen.${this.key}`);
+      localStorage.removeItem(`picho.gen.log.${this.key}`);
     } catch {
       // nothing to clear
     }
@@ -214,12 +249,33 @@ export class History {
   get size() {
     return this.seen.length;
   }
+
+  /** Full results, newest first. */
+  get entries(): readonly HistoryEntry<T>[] {
+    return this.log;
+  }
+
+  /** Keys still remembered whose full result is gone (older than the log, or past its limit). */
+  get olderKeys(): string[] {
+    const logged = new Set(this.log.map((e) => e.key));
+    return this.seen.filter((k) => !logged.has(k));
+  }
+
+  get saved() {
+    return this.logSaved;
+  }
 }
 
 /** Runs `make` until it yields something not in history (or gives up and accepts it). */
-export function fresh<T>(history: History, rng: Rng, make: (rng: Rng) => T, keyOf: (t: T) => string, tries = 25): T {
+export function fresh<T>(
+  history: History<NonNullable<T>>,
+  rng: Rng,
+  make: (rng: Rng) => T,
+  keyOf: (t: T) => string,
+  tries = 25,
+): T {
   let last = make(rng);
   for (let i = 0; i < tries && history.has(keyOf(last)); i += 1) last = make(rng);
-  history.add(keyOf(last));
+  history.add(keyOf(last), last === null || last === undefined ? undefined : { seed: rng.seed, value: last });
   return last;
 }
