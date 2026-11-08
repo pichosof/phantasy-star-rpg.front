@@ -217,6 +217,13 @@ export const PROFESSIONS: Record<string, string[]> = {
     Cantor de rituais de colheita
     Eremita do deserto
     Zeladora de memorial de caravanas
+    Zelador de altar de estrada
+    Noviça do Solarismo
+    Recitador de orações de caravana
+    Benzedeira de poços
+    Escriba de santuário
+    Mendigo santo de Kor-Nareth
+    Organizadora de romarias
   `),
   'Ordem Espe': lines(`
     Escrivão do Ofício das Chancelas
@@ -226,6 +233,19 @@ export const PROFESSIONS: Record<string, string[]> = {
     Teórico do Axioma
     Adepto da Convergência
     Representante da Casa Espe de Piata
+    Escriturária de registros da Ordem
+    Aprendiz de Espe
+    Guardiã de arquivo de selos
+    Inspetor de chancelas
+    Perita em autenticação de selos
+    Copista de textos da Ordem
+    Instrutora de noviços
+    Mensageiro da Casa Espe
+    Auditor técnico de emissões
+    Zeladora da Casa Espe
+    Tradutor de inscrições antigas
+    Examinadora de relíquias
+    Secretário do Ofício das Chancelas
   `),
   Governo: lines(`
     Oficial da Guarda Cívica
@@ -243,6 +263,11 @@ export const PROFESSIONS: Record<string, string[]> = {
     Escrivã do registro civil
     Avaliador de imóveis
     Inspetora sanitária de poços
+    Porteiro do Tribunal
+    Agrimensora da administração civil
+    Tesoureiro de distrito
+    Arquivista do registro civil
+    Intérprete do Tribunal
   `),
   Saúde: lines(`
     Médica do Hospital Velho
@@ -257,6 +282,14 @@ export const PROFESSIONS: Record<string, string[]> = {
     Curandeira de plumas (muda e parasitas das penas)
     Massagista de caravaneiros
     Médico da Guilda
+    Dentista itinerante
+    Enfermeira de caravana
+    Protético de membros
+    Atendente de botica
+    Auxiliar de necrotério
+    Cuidadora de idosos
+    Especialista em febre de lodo
+    Técnico de laboratório clínico
   `),
   Campo: lines(`
     Agricultor de corredor verde
@@ -275,6 +308,10 @@ export const PROFESSIONS: Record<string, string[]> = {
     Coletora de resina-vela
     Cuidador de estufa antiga
     Caçadora de pragas de lavoura
+    Manejadora de Reed-Mite
+    Coletor de junco-de-duna
+    Cuidadora de Sila-Weaver
+    Tratador de larvas de Krupp
   `),
   Dezolis: lines(`
     Guardião do Salão do Fogo
@@ -288,6 +325,15 @@ export const PROFESSIONS: Record<string, string[]> = {
     Guia de nevasca
     Observador do Véu
     Negociante do Mercado de Borda
+    Caçador de gelo
+    Trançadora de cordas de pele
+    Cozinheira do Salão do Fogo
+    Fabricante de trenós
+    Cuidador de animais de tração
+    Coletor de fungos de caverna
+    Pescadora de costa gelada
+    Remendadora de casacos
+    Contadora de histórias do abrigo
   `),
   Kolianos: lines(`
     Enash (Guarda do Silêncio)
@@ -297,6 +343,19 @@ export const PROFESSIONS: Record<string, string[]> = {
     Kol'Zahl exilado
     Mineiro de cristais de Kol-Tarim
     Peregrino de sal
+    Cortador de pedra ritual
+    Coletora de sal sagrado
+    Escriba de gestos
+    Guarda de câmara selada
+    Negociador de troca ritual
+    Polidora de cristais
+    Guia de cânion koliano
+    Vigia de cisterna de pedra
+    Mensageiro silencioso
+    Tatuadora de linhas de teste
+    Carregador de oferendas
+    Filtreiro de máscaras
+    Cantor do Eco
   `),
   Tecnologia: lines(`
     Técnico acadêmico
@@ -312,6 +371,13 @@ export const PROFESSIONS: Record<string, string[]> = {
     Catalogador de peças da Era das Maravilhas
     Aprendiz de engenharia
     Técnica de comunicação da Guilda
+    Soldadora de placas
+    Eletricista de bairro
+    Operador de drone de mapeamento
+    Técnica de filtros de água
+    Consertador de comunicadores
+    Programador de terminais de arquivo
+    Instaladora de painéis solares
   `),
 };
 
@@ -370,6 +436,16 @@ export const AGES: readonly (readonly [string, string])[] = [
   ['velho demais para o ofício e teimoso demais para parar', 'velha demais para o ofício e teimosa demais para parar'],
   ['de idade difícil de adivinhar', 'de idade difícil de adivinhar'],
   ['adolescente que mente a idade para conseguir trabalho', 'adolescente que mente a idade para conseguir trabalho'],
+  ['ainda menor de idade, aprendiz de alguém da família', 'ainda menor de idade, aprendiz de alguém da família'],
+  ['na casa dos vinte, com pressa de tudo', 'na casa dos vinte, com pressa de tudo'],
+  ['trintão, já meio cansado do ofício', 'trintona, já meio cansada do ofício'],
+  ['quarentão, com muita prática e pouca paciência', 'quarentona, com muita prática e pouca paciência'],
+  ['na faixa dos cinquenta, de mãos firmes', 'na faixa dos cinquenta, de mãos firmes'],
+  ['sessentão que não pensa em se aposentar', 'sessentona que não pensa em se aposentar'],
+  ['aposentado, mas sempre por perto', 'aposentada, mas sempre por perto'],
+  ['envelhecido antes do tempo pelo deserto', 'envelhecida antes do tempo pelo deserto'],
+  ['mais jovem do que a fama sugere', 'mais jovem do que a fama sugere'],
+  ['mais velho do que aparenta', 'mais velha do que aparenta'],
 ];
 
 /** Motavianos amadurecem por volta dos 16 e podem passar dos 100 (Bíblia v1.2). */
@@ -379,6 +455,27 @@ export const MOTAVIAN_AGES: readonly (readonly [string, string])[] = [
     'recém-chegado à maturidade, com penas de muda ainda à mostra',
     'recém-chegada à maturidade, com penas de muda ainda à mostra',
   ],
+  ['jovem em primeira muda completa, ainda desajeitado', 'jovem em primeira muda completa, ainda desajeitada'],
+  ['adulto de plumagem cheia, no auge da vida', 'adulta de plumagem cheia, no auge da vida'],
+  ['maduro, com penas da cauda já mais claras', 'madura, com penas da cauda já mais claras'],
+  ['idoso, com o manto de penas ralo nos ombros', 'idosa, com o manto de penas ralo nos ombros'],
+  ['ancião de bico gasto pelos anos', 'anciã de bico gasto pelos anos'],
+  ['jovem ainda sem ofício definido na família', 'jovem ainda sem ofício definido na família'],
+  ['adulto que já viu muitas mudas de penas', 'adulta que já viu muitas mudas de penas'],
+  [
+    'velho o bastante para lembrar de três gerações da família',
+    'velha o bastante para lembrar de três gerações da família',
+  ],
+  ['no meio da vida, penas da nuca começando a falhar', 'no meio da vida, penas da nuca começando a falhar'],
+  ['adolescente, ainda com penugem na nuca', 'adolescente, ainda com penugem na nuca'],
+  ['recém-saído da casa dos pais, de penas bem cuidadas', 'recém-saída da casa dos pais, de penas bem cuidadas'],
+  ['em plena muda, com tufos caindo a cada passo', 'em plena muda, com tufos caindo a cada passo'],
+  ['maduro, de orelhas marcadas por décadas de sol', 'madura, de orelhas marcadas por décadas de sol'],
+  ['idoso e ágil, para surpresa de todos', 'idosa e ágil, para surpresa de todos'],
+  ['velho de plumagem desbotada, quase sem cor', 'velha de plumagem desbotada, quase sem cor'],
+  ['jovem demais para ter a palavra levada a sério', 'jovem demais para ter a palavra levada a sério'],
+  ['adulto de meia-vida, garras já gastas do trabalho', 'adulta de meia-vida, garras já gastas do trabalho'],
+  ['ancião que perdeu a conta das próprias mudas', 'anciã que perdeu a conta das próprias mudas'],
 ];
 
 export const ANDROID_AGES: readonly string[] = [
@@ -386,6 +483,22 @@ export const ANDROID_AGES: readonly string[] = [
   'montado há poucos anos com peças de várias épocas',
   'em serviço há mais tempo do que os próprios registros lembram',
   'reativado recentemente depois de décadas desligado',
+  'com número de série de uma fábrica que já não existe',
+  'trazido de uma ruína e ensinado a falar de novo',
+  'com memória parcial de uma vida de serviço anterior',
+  'com a carcaça mais nova do que a mente',
+  'em seu terceiro corpo, segundo os próprios registros',
+  'ligado há poucos meses, ainda aprendendo os costumes',
+  'com décadas de serviço a uma única família',
+  'desativado durante séculos e acordado por acidente',
+  'mantido em funcionamento por remendos caseiros',
+  'com os registros apagados antes de uma data exata',
+  'feito para outro trabalho e adaptado a este',
+  'com um contador interno de dias que já zerou várias vezes',
+  'antigo o bastante para ter visto a Era das Maravilhas, ou dizer que viu',
+  'reaproveitado de um modelo militar',
+  'recém-saído de uma revisão completa',
+  'com peças substituídas tantas vezes que já não sabe o que é original',
 ];
 
 /** Motavianos: marrom comum, azul rara, verde raríssima (Bíblia Motavianos v1.2). */
@@ -402,6 +515,14 @@ export const MOTAVIAN_PLUMAGE: readonly (readonly [string, number])[] = [
   ['rara plumagem azul-acinzentada', 4],
   ['raríssima plumagem verde-oliva', 1],
   ['raríssima plumagem verde-acinzentada', 1],
+  ['plumagem areia-clara com pescoço sépia', 9],
+  ['plumagem marrom-ferrugem com peito claro', 9],
+  ['plumagem castanha salpicada de ocre', 9],
+  ['plumagem sépia com pontas quase pretas', 9],
+  ['plumagem marrom-terra, opaca e densa', 9],
+  ['rara plumagem azul-noite nas costas e sépia no peito', 5],
+  ['rara plumagem azul-pálida, quase cinza ao sol', 4],
+  ['raríssima plumagem verde-musgo', 1],
 ];
 
 /** Appearance by race (any sex). Motavian plumage colour comes from MOTAVIAN_PLUMAGE. */
@@ -507,6 +628,16 @@ export const APPEARANCE: Record<Race, string[]> = {
     gestos lentos e precisos, quase rituais
     poeira de sal nas dobras da roupa
     contas de cristal de Kol-Tarim no pulso
+    plumas curtas e cinzentas, sem nenhum enfeite
+    marcas de sal nas mãos
+    capuz áspero baixado sobre os olhos
+    ranhuras rituais nas contas do pulso
+    passos medidos, sempre no mesmo ritmo
+    postura rígida, de quem foi treinado desde cedo
+    cordão de sal trançado no pescoço
+    pó de cristal nas dobras das mãos
+    túnica sem costuras visíveis
+    cicatriz reta no antebraço, feita de propósito
   `),
   Dezoliano: lines(`
     pele pálida acinzentada e olhos muito claros
@@ -519,6 +650,16 @@ export const APPEARANCE: Record<Race, string[]> = {
     roupas em camadas mesmo no calor de Motávia
     queimado de sol, nada acostumado ao calor
     bebe água o tempo todo e reclama do calor
+    botas de pele com sola dupla
+    cicatrizes de queimadura de frio no rosto
+    luvas grossas que raramente tira
+    pele descascando do sol de Motávia
+    gola de pele erguida até as orelhas
+    cheiro de gordura de lamparina
+    fala alto, como quem enfrenta o vento
+    anda devagar para não suar
+    dentes de Kharv costurados na manga
+    olhos semicerrados, ofendidos pelo sol
   `),
   Esper: lines(`
     olhar distante, como quem ouve algo
@@ -528,6 +669,19 @@ export const APPEARANCE: Record<Race, string[]> = {
     fala baixa e escolhe cada palavra
     mãos sempre frias
     parece saber o nome das pessoas antes de ouvi-lo
+    túnica cinza sem nenhum adorno
+    olhos de cor incomum, muito claros
+    cabelo muito claro preso com um cordão simples
+    anel antigo gravado com símbolos de Lutz
+    passos silenciosos, mesmo no cascalho
+    pausa antes de responder, como quem confere algo
+    postura muito ereta e calma
+    manchas claras na pele das mãos
+    bolsa de couro com cadernos muito antigos
+    não pisca com a frequência esperada
+    cheiro leve de incenso e papel
+    sorriso raro, mas sincero
+    cicatriz circular na palma da mão
   `),
   Andróide: lines(`
     carcaça polida com reparos visíveis
@@ -538,6 +692,18 @@ export const APPEARANCE: Record<Race, string[]> = {
     movimento perfeito, sem um passo fora do lugar
     uma das mãos substituída por peça de outro modelo
     zumbido baixo quando processa algo difícil
+    juntas que estalam em dias frios
+    pintura gasta nos ombros e cotovelos
+    chapéu usado por puro hábito social
+    pele sintética descolando perto do pescoço
+    pisca em intervalos exatos
+    fala sempre no mesmo volume
+    cabo de recarga enrolado na cintura
+    painel do peito preso com fita
+    cheiro de óleo e metal quente
+    olhos de cores diferentes por causa de um reparo
+    inscrição de fábrica parcialmente apagada no pescoço
+    mexe a cabeça um instante antes do corpo
   `),
 };
 
@@ -548,10 +714,45 @@ export const APPEARANCE_BY_SEX: Partial<Record<Race, Record<Sex, string[]>>> = {
       barba bem aparada e voz grave
       bigode enorme e muito bem cuidado
       barba por fazer de três dias
+      barba longa e trançada para viagem
+      costeletas largas e grisalhas
+      cabeça raspada e barba curta
+      bigode fino e cuidadoso
+      barba rala de quem tenta deixar crescer
+      voz rouca de tanto gritar em mercado
+      ombros largos de carregador
+      barriga farta e cinto novo
+      colete justo demais no peito
+      barba manchada de tinta
+      entradas fundas na testa
+      cabelo comprido preso em rabo baixo
+      gravata de seda surrada
+      chapéu de aba larga bem gasto
+      barba com fios brancos no queixo
+      peito largo e camisa sempre aberta
+      pescoço grosso e voz mansa
     `),
     f: lines(`
       cabelo preso em duas tranças de viagem
       brincos longos de vidro colorido
+      coque alto preso com um estilete
+      cabelo curto cortado a faca
+      lenço colorido amarrado na cabeça
+      grampos de quitina no cabelo
+      colar de contas de vidro
+      mechas grisalhas bem à mostra
+      trança única até a cintura
+      cabelo solto e cheio de poeira
+      brincos pequenos de cobre
+      sobrancelhas marcadas com carvão
+      véu leve contra a poeira
+      lábios pintados de ocre
+      anéis em quase todos os dedos
+      saia longa rasgada de andar em trilha
+      xale de seda de Sila-Weaver
+      cabelo raspado de um dos lados
+      voz firme que corta a conversa
+      óculos presos a uma corrente fina
     `),
   },
   Motaviano: {
@@ -559,6 +760,23 @@ export const APPEARANCE_BY_SEX: Partial<Record<Race, Record<Sex, string[]>>> = {
       pequenas plumas ornamentais na nuca
       bico pronunciado, marcado de cicatrizes
       silhueta angulosa e cauda estreita
+      plumas curtas da nuca aparadas com capricho
+      bico reto e robusto
+      ombros estreitos e cauda fina
+      penas da nuca ralas, quase só uma crista
+      bico largo com a ponta lascada
+      cauda curta e de penas duras
+      silhueta magra, de pernas longas
+      pequenas plumas escuras atrás das orelhas
+      plumas da nuca presas por um anel de cobre
+      bico manchado de tinta
+      porte esguio e gestos rápidos
+      penas da cauda gastas de arrastar
+      cauda estreita de pontas queimadas de sol
+      crista baixa que se ergue quando ri
+      bico fino e muito expressivo
+      plumas da nuca cortadas na altura do manto
+      silhueta ossuda sob o manto de penas
     `),
     f: lines(`
       plumas longas da nuca presas em feixes laterais
@@ -568,6 +786,19 @@ export const APPEARANCE_BY_SEX: Partial<Record<Race, Record<Sex, string[]>>> = {
       plumas da cabeça curtas, cortadas por praticidade
       plumas longas presas por uma presilha de cobre
       manto de penas cheio no pescoço e nos ombros
+      plumas longas soltas até a altura dos ombros
+      plumas da nuca trançadas numa única corda
+      cascata de plumas com pontas pintadas de ocre
+      plumas longas presas num coque baixo
+      fitas de couro entre as plumas da nuca
+      plumas da nuca com contas de cobre
+      cascata de plumas sempre bem penteada
+      plumas longas cortadas em degraus para o trabalho
+      plumas longas presas sob um lenço de viagem
+      cascata de plumas com uma fita azul da Universidade
+      plumas trançadas em duas fileiras laterais
+      plumas longas que balançam a cada passo
+      plumas longas com a ponta desbotada pelo sol
     `),
   },
 };
@@ -904,6 +1135,14 @@ export const RELATION = lines(`
   acha que o grupo é da Custódia e fica nervoso
   viu o grupo chegar e já espalhou a notícia
   quer contratar o grupo, mas não tem como pagar
+  trabalhou para o mesmo cliente que o grupo
+  ouviu o nome de um dos personagens num bar
+  tem medo do grupo, sem saber explicar o porquê
+  acha que um dos personagens lhe deve dinheiro
+  já foi salvo por alguém parecido com um dos personagens
+  está vigiando o grupo a mando de alguém
+  perdeu um contrato para o grupo e não esqueceu
+  quer apresentar o grupo a um parente
 `);
 
 /** What they have on them (gives the scene something to point at). Lines may use {a|b} variations. */
@@ -1081,7 +1320,7 @@ export const RUMORS = lines(`
   estão pagando para alguém não abrir uma caixa vinda de [place]
   um arquivista sumiu com uma chave do Grande Arquivo
   a seda de Sila-Weaver vai faltar este ano
-  um bando de [creature] está seguindo as caravanas para [place]
+  as caravanas para [place] estão sendo seguidas por [creature]
   alguém está colando cartazes com um símbolo estranho pela cidade
   o antigo dono da loja da esquina voltou, e devia estar morto
   uma relíquia exposta na Universidade é falsa e só três pessoas sabem

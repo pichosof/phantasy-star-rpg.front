@@ -5,6 +5,7 @@
 import type { StatBlock } from '@app/api/bestiary.api';
 import * as C from './data/contracts';
 import * as E from './data/encounters';
+import { LOOT_SITES } from './data/loot';
 import { type Culture } from './data/names';
 import * as NPC from './data/npc';
 import { DEZOLIS_SPOTS, MOTAVIA_PLACES, PIATA_DISTRICTS, PIATA_SPOTS, SAYINGS } from './data/places';
@@ -73,6 +74,16 @@ const CREATURE_POOL = [
   'formigas Duh-Ant',
   'uma Razor-Centipede',
   'algo que ninguém soube descrever',
+  'um Needle-Wyrmling',
+  'uma ninhada de Razor-Centipede',
+  'um casal de Aranhas-Leão',
+  'uma infestação de Bark-Skimmer',
+  'uma praga de Reed-Mite',
+  'uma infestação de Mud-Leech',
+  'Skelgras famintos',
+  'vários Sink-Beetles',
+  'um enxame de Mirage Wasp',
+  'uma Aranha-Leão ferida',
 ];
 
 // ── NPC ──
@@ -489,89 +500,6 @@ export interface GeneratedLoot {
   hazard: string;
   gmNote: string;
 }
-
-const LOOT_SITES: Record<
-  LootSite,
-  {
-    title: string;
-    spots: string[];
-    conditions: string[];
-    hazards: string[];
-    access: Partial<Record<GenItem['access'], number>>;
-  }
-> = {
-  seed: {
-    title: 'Instalação da Era das Maravilhas',
-    spots: [
-      'num armário de manutenção lacrado há séculos',
-      'em cápsulas de estase de uma enfermaria esquecida',
-      'num depósito de segurança com a porta emperrada',
-      'junto aos restos de um posto de controle do sistema',
-      'numa bancada de laboratório coberta de pó fino',
-    ],
-    conditions: ['funcional', 'inerte, sem energia', 'danificado (broken)', 'selado em estase', 'incompleto'],
-    hazards: [
-      'Sistemas de defesa ainda respondem a movimento.',
-      'O ar é rarefeito; filtros recomendados.',
-      'Uma porta de contenção fecha atrás do grupo.',
-      'Energia residual instável: tocar o painel errado dispara alarme.',
-    ],
-    access: { relic: 4, institutional: 3, none: 1, order: 0.5 },
-  },
-  orbital: {
-    title: 'Satélite orbital esquecido',
-    spots: [
-      'num compartimento de carga sem gravidade',
-      'num módulo de habitação despressurizado',
-      'presos a um rack de manutenção externo',
-      'num cofre de emergência ao lado das cápsulas de fuga',
-    ],
-    conditions: ['funcional', 'congelado, funciona após aquecer', 'danificado por radiação', 'sem carga', 'intacto'],
-    hazards: [
-      'Vácuo: sem proteção ambiental, cada rodada conta.',
-      'Detritos em órbita atravessam o casco em intervalos.',
-      'A rotação do satélite muda a gravidade aparente.',
-      'Radiação acima do normal no módulo central.',
-    ],
-    access: { institutional: 4, relic: 2, none: 1, order: 0.5 },
-  },
-  cave: {
-    title: 'Caverna',
-    spots: [
-      'entre os restos de uma expedição perdida',
-      'no ninho de uma criatura, misturado a ossos',
-      'num esconderijo de contrabandistas atrás de uma rocha',
-      'numa mochila presa numa fenda estreita',
-      'num acampamento abandonado às pressas',
-    ],
-    conditions: ['gasto', 'úmido', 'intacto', 'roído pela fauna', 'funcional'],
-    hazards: [
-      'O dono do ninho volta antes do esperado.',
-      'Teto instável: barulho alto provoca desabamento.',
-      'Esporos no ar; sem máscara, teste contra doença.',
-      'A água do fundo esconde sanguessugas de lodo.',
-    ],
-    access: { free: 3, order: 2, spot: 1.5, institutional: 0.3 },
-  },
-  cellar: {
-    title: 'Porão antigo de cidade',
-    spots: [
-      'em baús sob uma escada desabada',
-      'atrás de uma parede falsa de tijolos',
-      'num depósito de uma loja fechada há gerações',
-      'entre caixas de um arquivo municipal esquecido',
-      'num cofre doméstico ainda trancado',
-    ],
-    conditions: ['empoeirado, funcional', 'velho, precisa de reparo', 'intacto', 'incompleto', 'gasto'],
-    hazards: [
-      'Ratos de kelp em grande número.',
-      'O dono do imóvel acima não sabia do porão — e vai querer a parte dele.',
-      'Uma fechadura antiga com armadilha simples.',
-      'Infiltração: o piso cede perto da parede norte.',
-    ],
-    access: { free: 3, order: 2, spot: 2, institutional: 0.5 },
-  },
-};
 
 const LOOT_COUNT: Record<LootSize, [number, number]> = { small: [2, 3], medium: [4, 6], large: [7, 10] };
 
