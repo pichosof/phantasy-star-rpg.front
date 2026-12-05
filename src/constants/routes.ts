@@ -20,6 +20,7 @@ export const ROUTES = {
   GM_IMAGES: '/gm/images',
   GM_SHEETS: '/gm/sheets',
   GM_COMBAT: '/gm/combat',
+  GM_BATTLE_MAPS: '/gm/battle-maps',
   GM_GENERATORS: '/gm/generators',
   GM_ITEMS: '/gm/items',
   FORBIDDEN: '/403',

@@ -25,6 +25,7 @@ const GmNotesPageComponent = React.lazy(() => import('@app/pages/gm/GmNotesPage'
 const GmImagesPageComponent = React.lazy(() => import('@app/pages/gm/GmImagesPage'));
 const GmSheetsPageComponent = React.lazy(() => import('@app/pages/gm/GmSheetsPage'));
 const CombatTrackerPageComponent = React.lazy(() => import('@app/pages/gm/combat/CombatTrackerPage'));
+const BattleMapsPageComponent = React.lazy(() => import('@app/pages/gm/battle-maps/BattleMapsPage'));
 const GeneratorsPageComponent = React.lazy(() => import('@app/pages/gm/generators/GeneratorsPage'));
 const LibraryPageComponent = React.lazy(() => import('@app/pages/LibraryPage'));
 const DungeonsPageComponent = React.lazy(() => import('@app/pages/DungeonsPage'));
@@ -59,6 +60,7 @@ const GmNotes = withLoading(GmNotesPageComponent);
 const GmImages = withLoading(GmImagesPageComponent);
 const GmSheets = withLoading(GmSheetsPageComponent);
 const CombatTracker = withLoading(CombatTrackerPageComponent);
+const BattleMaps = withLoading(BattleMapsPageComponent);
 const Generators = withLoading(GeneratorsPageComponent);
 
 export const AppRouter: React.FC = () => {
@@ -134,6 +136,14 @@ export const AppRouter: React.FC = () => {
             element={
               <RequireGMRoute>
                 <CombatTracker />
+              </RequireGMRoute>
+            }
+          />
+          <Route
+            path={ROUTES.GM_BATTLE_MAPS}
+            element={
+              <RequireGMRoute>
+                <BattleMaps />
               </RequireGMRoute>
             }
           />
