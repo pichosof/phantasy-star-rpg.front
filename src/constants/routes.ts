@@ -21,6 +21,8 @@ export const ROUTES = {
   GM_SHEETS: '/gm/sheets',
   GM_COMBAT: '/gm/combat',
   GM_BATTLE_MAPS: '/gm/battle-maps',
+  GM_PROCEDURAL_BATTLE_MAPS: '/gm/procedural-battle-maps',
+  SHARED_BATTLE_MAP: '/battle-maps/shared/:key',
   GM_GENERATORS: '/gm/generators',
   GM_ITEMS: '/gm/items',
   FORBIDDEN: '/403',

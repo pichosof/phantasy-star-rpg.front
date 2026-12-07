@@ -25,3 +25,10 @@ export const Board = styled.div`
     user-select: none;
   }
 `;
+
+export const PreviewImage = styled.img`
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  margin: 0 auto;
+`;

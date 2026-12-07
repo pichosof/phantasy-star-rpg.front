@@ -26,7 +26,9 @@ const GmImagesPageComponent = React.lazy(() => import('@app/pages/gm/GmImagesPag
 const GmSheetsPageComponent = React.lazy(() => import('@app/pages/gm/GmSheetsPage'));
 const CombatTrackerPageComponent = React.lazy(() => import('@app/pages/gm/combat/CombatTrackerPage'));
 const BattleMapsPageComponent = React.lazy(() => import('@app/pages/gm/battle-maps/BattleMapsPage'));
+const SharedBattleMapPageComponent = React.lazy(() => import('@app/pages/SharedBattleMapPage'));
 const GeneratorsPageComponent = React.lazy(() => import('@app/pages/gm/generators/GeneratorsPage'));
+const ProceduralBattleMapsPage = React.lazy(() => import('@app/pages/gm/battle-maps/ProceduralBattleMapsPage'));
 const LibraryPageComponent = React.lazy(() => import('@app/pages/LibraryPage'));
 const DungeonsPageComponent = React.lazy(() => import('@app/pages/DungeonsPage'));
 const TagsPageComponent = React.lazy(() => import('@app/pages/TagsPage'));
@@ -61,7 +63,9 @@ const GmImages = withLoading(GmImagesPageComponent);
 const GmSheets = withLoading(GmSheetsPageComponent);
 const CombatTracker = withLoading(CombatTrackerPageComponent);
 const BattleMaps = withLoading(BattleMapsPageComponent);
+const SharedBattleMap = withLoading(SharedBattleMapPageComponent);
 const Generators = withLoading(GeneratorsPageComponent);
+const ProceduralBattleMaps = withLoading(ProceduralBattleMapsPage);
 
 export const AppRouter: React.FC = () => {
   const protectedLayout = <MainLayout />;
@@ -74,6 +78,7 @@ export const AppRouter: React.FC = () => {
           <Route index element={<Navigate to={ROUTES.PLAYERS} replace />} />
 
           <Route path={ROUTES.PLAYERS} element={<Players />} />
+          <Route path={ROUTES.SHARED_BATTLE_MAP} element={<SharedBattleMap />} />
           <Route path={ROUTES.CITIES} element={<Cities />} />
           <Route path={ROUTES.QUESTS} element={<Quests />} />
           <Route path={ROUTES.WORLDS} element={<Map />} />
@@ -144,6 +149,14 @@ export const AppRouter: React.FC = () => {
             element={
               <RequireGMRoute>
                 <BattleMaps />
+              </RequireGMRoute>
+            }
+          />
+          <Route
+            path={ROUTES.GM_PROCEDURAL_BATTLE_MAPS}
+            element={
+              <RequireGMRoute>
+                <ProceduralBattleMaps />
               </RequireGMRoute>
             }
           />

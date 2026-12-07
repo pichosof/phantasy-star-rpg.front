@@ -67,7 +67,8 @@ export default defineConfig(({ mode }) => {
             },
             {
               // API calls — network-first, fallback to cache
-              urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
+              urlPattern: ({ url }) =>
+                url.pathname.startsWith('/api/') && !/^\/api\/(?:gm\/)?battle-maps(?:\/|$)/.test(url.pathname),
               handler: 'NetworkFirst',
               options: {
                 cacheName: 'api-cache',

@@ -113,6 +113,12 @@ export const getSidebarNavigation = (isGM = isGMMode()): SidebarNavigationItem[]
         { title: 'Sheets', key: 'gm-sheets', url: ROUTES.GM_SHEETS, icon: <IdcardOutlined /> },
         { title: 'Combat', key: 'gm-combat', url: ROUTES.GM_COMBAT, icon: <ThunderboltOutlined /> },
         { title: 'Battle Maps', key: 'gm-battle-maps', url: ROUTES.GM_BATTLE_MAPS, icon: <FlagOutlined /> },
+        {
+          title: 'Procedural',
+          key: 'gm-procedural-battle-maps',
+          url: ROUTES.GM_PROCEDURAL_BATTLE_MAPS,
+          icon: <ExperimentOutlined />,
+        },
         { title: 'Items catalogue', key: 'gm-items', url: ROUTES.GM_ITEMS, icon: <ShoppingOutlined /> },
         { title: 'Generators', key: 'gm-generators', url: ROUTES.GM_GENERATORS, icon: <ExperimentOutlined /> },
       ],
