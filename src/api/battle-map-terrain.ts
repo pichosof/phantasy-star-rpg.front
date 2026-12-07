@@ -1,4 +1,5 @@
-// Keep this catalog in sync with the front-end battle-map-terrain.ts.
+// Keep this catalog in sync with the back-end battle-maps/terrain.ts.
+// theme-isolation-ignore-file Terrain artwork uses the same colors in all themes and in the Discord image.
 export const terrainArt = {
   log: [
     '#6e4930',
